@@ -16,6 +16,7 @@ SWITCH, PEN_SWITCH, TO_ERASE = 3, 2, 5
 HAND_HOLD = 0.2
 FINGER_IDS = [(8, 5), (12, 9), (16, 13), (20, 17)]
 PALM_IDS = [0, 5, 9, 13, 17]
+PINCH_ON, PINCH_OFF = 0.28, 0.45
 
 
 class Tracker:
@@ -29,10 +30,12 @@ class Tracker:
         self.mouth = {"visible": False, "open": False, "x": 0.5, "y": 0.5,
                       "size": 0.3, "ratio": 0.0}
         self.hand = {"visible": False, "mode": "none", "tip": (0, 0),
-                     "palm": (0, 0), "size": 0.1, "seq": 0, "fingers": [0, 0, 0, 0]}
+                     "palm": (0, 0), "size": 0.1, "seq": 0, "fingers": [0, 0, 0, 0],
+                     "pinch": False, "pinch_pos": (0, 0)}
         self.tps = 0
         self.fx, self.fy = OneEuro(1.0, 15.0), OneEuro(1.0, 15.0)
         self.fingers = [False] * 4
+        self.pinch = False
         self.cand, self.cnt, self.last_hand = "none", 0, 0.0
         self.lock = threading.Lock()
         self.event = threading.Event()
@@ -66,6 +69,7 @@ class Tracker:
         if not res.multi_hand_landmarks:
             if now - self.last_hand > HAND_HOLD:
                 h["visible"], h["mode"] = False, "none"
+                h["pinch"] = self.pinch = False
                 self.cand, self.cnt = "none", 0
                 self.fx.reset()
                 self.fy.reset()
@@ -115,6 +119,13 @@ class Tracker:
         h["palm"] = (sum(lm[i].x for i in PALM_IDS) / 5, sum(lm[i].y for i in PALM_IDS) / 5)
         h["size"] = math.hypot((lm[0].x - lm[9].x) * tw, (lm[0].y - lm[9].y) * th) / tw
         h["fingers"] = [int(f) for f in self.fingers]
+        pr = d3(lm[4], lm[8]) / max(d3(lm[0], lm[9]), 1e-6)
+        if pr < PINCH_ON:
+            self.pinch = True
+        elif pr > PINCH_OFF:
+            self.pinch = False
+        h["pinch"] = self.pinch
+        h["pinch_pos"] = ((lm[4].x + lm[8].x) / 2, (lm[4].y + lm[8].y) / 2)
         h["visible"] = True
         h["seq"] += 1
 
