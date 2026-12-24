@@ -13,6 +13,7 @@ class Camera:
             raise RuntimeError("Could not open camera. Try index=1 in Camera().")
         self.lock = threading.Lock()
         self.frame = None
+        self.count = 0
         self.running = True
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
@@ -22,6 +23,7 @@ class Camera:
             ok, f = self.cap.read()
             if ok:
                 with self.lock:
+                    self.count += 1
                     self.frame = f
 
     def read(self):
